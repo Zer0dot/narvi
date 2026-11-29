@@ -1,7 +1,7 @@
 # Narvi — Hyprland Integration Cookbook
 
 Concrete commands, socket formats, and the landmines. Verified against Hyprland 0.55.x
-/ aquamarine. When in doubt, shell out to the `hyprctl` binary rather than re-implementing
+/ aquamarine, plus 0.57.x (Lua config). When in doubt, shell out to the `hyprctl` binary rather than re-implementing
 the IPC — it's stable and version-tracking.
 
 ---
@@ -14,7 +14,11 @@ hyprctl keyword decoration:screen_shader ~/.config/hypr/shaders/narvi.frag
 
 # disable (note the literal token — empty string is unreliable)
 hyprctl keyword decoration:screen_shader "[[EMPTY]]"
+
+# Hyprland 0.57+ (Lua config): `keyword` is gone ("unknown request"); use eval
+hyprctl eval 'hl.config({ decoration = { screen_shader = "/path/narvi.frag" } })'
 ```
+The daemon tries `eval` first and falls back to `keyword` on "unknown request".
 Hyprland compiles the shader at the moment the keyword is **set**, not when the file
 changes. So the daemon must always re-issue the keyword after rewriting the file. There
 is no file watch.

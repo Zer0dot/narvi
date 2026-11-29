@@ -266,9 +266,17 @@ impl GuiToggler {
     /// Graceful close via Hyprland; bounded reap keeps SIGKILL authority
     /// over our child if it hangs after its own window closed.
     fn close_window(&mut self) {
-        let mut cmd = hyprctl_cmd();
-        cmd.args(["dispatch", "closewindow", "class:^(narvi-gui)$"]);
-        match output_with_timeout(cmd, HELPER_TIMEOUT) {
+        // Lua dispatch (Hyprland 0.57+), falling back to the legacy syntax.
+        let dispatch = |arg: &[&str]| {
+            let mut cmd = hyprctl_cmd();
+            cmd.arg("dispatch").args(arg);
+            output_with_timeout(cmd, HELPER_TIMEOUT)
+        };
+        let res = match dispatch(&[r#"hl.dsp.window.close({ window = "class:^(narvi-gui)$" })"#]) {
+            Some(o) if o.status.success() => Some(o),
+            _ => dispatch(&["closewindow", "class:^(narvi-gui)$"]),
+        };
+        match res {
             Some(o) if o.status.success() => {
                 if let Some(c) = self.child.take() {
                     std::thread::spawn(move || {

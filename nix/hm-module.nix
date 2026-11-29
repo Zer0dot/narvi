@@ -98,15 +98,31 @@ in
 
     wayland.windowManager.hyprland.settings.bind =
       let
+        narvi = "${cfg.package}/bin/narvi";
         # `narvi gui` spawns narvi-gui, which inherits this environment.
         gui = lib.optionalString (!cfg.autospawn) "env NARVI_AUTOSPAWN=0 ";
+        binds = [
+          { key = "N"; cmd = "${narvi} toggle"; }
+          { key = "V"; cmd = "${narvi} nudge vibrance +0.05"; }
+          { key = "B"; cmd = "${narvi} nudge vibrance -0.05"; }
+          { key = "M"; cmd = "${narvi} profile next"; }
+          { key = "G"; cmd = "${gui}${narvi} gui"; }
+        ];
+        # HM's Lua serializer (Hyprland 0.57+) vs legacy hyprlang strings.
+        lua = (config.wayland.windowManager.hyprland.configType or "hyprlang") == "lua";
+        toLua = lib.generators.toLua { };
+        mkBind =
+          b:
+          if lua then
+            {
+              _args = [
+                "SUPER + SHIFT + ${b.key}"
+                (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${toLua b.cmd})")
+              ];
+            }
+          else
+            "SUPER SHIFT, ${b.key}, exec, ${b.cmd}";
       in
-      lib.mkIf cfg.hyprlandKeybinds [
-        "SUPER SHIFT, N, exec, ${cfg.package}/bin/narvi toggle"
-        "SUPER SHIFT, V, exec, ${cfg.package}/bin/narvi nudge vibrance +0.05"
-        "SUPER SHIFT, B, exec, ${cfg.package}/bin/narvi nudge vibrance -0.05"
-        "SUPER SHIFT, M, exec, ${cfg.package}/bin/narvi profile next"
-        "SUPER SHIFT, G, exec, ${gui}${cfg.package}/bin/narvi gui"
-      ];
+      lib.mkIf cfg.hyprlandKeybinds (map mkBind binds);
   };
 }
